@@ -16,3 +16,4 @@ Toolchain baseline after the upgrade: Vite 8 (Rolldown), Vitest 5, Vue Router 5 
 - **`tinypool` override** - `eslint-plugin-format` -> `oxfmt@0.35` pins a vulnerable `tinypool`; remove the override when upstream bumps it.
 - **`.gitattributes` forces LF** so formatter lint rules behave the same on Windows CI checkouts.
 - Remaining `pnpm audit` findings come from `potrace` -> `jimp@0.x` (`phin`, `file-type`) and `@eslint/markdown` -> `katex`; `potrace` is unmaintained, so fixing them means replacing it.
+- The root postinstall invokes the installed Git hooks CLI with Node so Windows runners resolve it from the project directory.

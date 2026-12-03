@@ -7,12 +7,13 @@ const props = defineProps<{ importIcon: (id: string, svg: string) => void }>()
 const emit = defineEmits<{ close: [] }>()
 const dialog = ref<HTMLDialogElement>()
 const query = ref('')
-const prefix = ref('')
+const prefix = ref('skill-icons')
+const collectionQuery = ref('')
 const page = ref(0)
 const retry = ref(0)
 const directory = shallowRef<Record<string, CollectionInfo>>({})
 const collectionIcons = new Map<string, string[]>()
-const collections = computed(() => Object.entries(directory.value).sort(([, a], [, b]) => a.name.localeCompare(b.name)))
+const collections = computed(() => Object.entries(directory.value).filter(([key, info]) => key === prefix.value || (`${info.name} ${key}`).toLowerCase().includes(collectionQuery.value.trim().toLowerCase())).sort(([, a], [, b]) => a.name.localeCompare(b.name)))
 const results = shallowRef<string[]>([])
 const hasNext = ref(false)
 const loading = ref(true)
@@ -31,10 +32,12 @@ watch([query, prefix, page, retry], ([term, set, index], old, onCleanup) => {
   const { signal } = controller
   loading.value = true
   loadError.value = false
-  selected.value = ''
-  importError.value = ''
-  results.value = []
-  hasNext.value = false
+  if (!index) {
+    selected.value = ''
+    importError.value = ''
+    results.value = []
+    hasNext.value = false
+  }
 
   async function load() {
     try {
@@ -52,7 +55,7 @@ watch([query, prefix, page, retry], ([term, set, index], old, onCleanup) => {
         icons = all.slice(start, start + pageSize + 1)
       }
       if (!signal.aborted) {
-        results.value = icons.slice(0, pageSize)
+        results.value = [...new Set([...results.value, ...icons.slice(0, pageSize)])]
         hasNext.value = icons.length > pageSize
       }
     }
@@ -127,31 +130,26 @@ onBeforeUnmount(() => {
             <span i-carbon-search shrink-0 />
             <input v-model="query" :disabled="importing" type="search" aria-label="Search icons" placeholder="Search icons…" autofocus>
           </label>
-          <select v-model="prefix" :disabled="importing" aria-label="Icon collection">
-            <option value="">
-              All collections
-            </option>
-            <option v-for="[key, info] in collections" :key="key" :value="key">
-              {{ info.name }}
-            </option>
-          </select>
+          <div class="collection-filter">
+            <input v-model="collectionQuery" class="search-field" type="search" aria-label="Search collections" placeholder="Search collections…" :disabled="importing">
+            <select v-model="prefix" :disabled="importing" aria-label="Icon collection" @change="collectionQuery = ''">
+              <option value="">
+                All collections
+              </option>
+              <option v-for="[key, info] in collections" :key="key" :value="key">
+                {{ info.name }}
+              </option>
+            </select>
+          </div>
         </div>
         <div class="results-bar">
           <h3 text-sm font-semibold>
             {{ query.trim() ? 'Search results' : prefix ? directory[prefix]?.name : 'Collection highlights' }}
           </h3>
-          <div flex="~ items-center gap-2">
-            <span text-xs>Page {{ page + 1 }}</span>
-            <button class="icon-control" aria-label="Previous page" :disabled="!page || importing" @click="page--">
-              <span i-carbon-chevron-left />
-            </button>
-            <button class="icon-control" aria-label="Next page" :disabled="!hasNext || importing" @click="page++">
-              <span i-carbon-chevron-right />
-            </button>
-          </div>
+          <a v-if="prefix" :href="`https://icones.js.org/collection/${prefix}`" target="_blank" rel="noreferrer" underline>Open in Icônes ↗</a>
         </div>
-        <div :key="page" class="results" :aria-busy="loading">
-          <div v-if="loading || loadError || !results.length" class="status" role="status">
+        <div :key="JSON.stringify([query, prefix])" class="results" :aria-busy="loading">
+          <div v-if="!results.length" class="status" role="status">
             <span v-if="loading">Loading icons…</span>
             <template v-else-if="loadError">
               <span>Could not load the icon library.</span>
@@ -171,6 +169,9 @@ onBeforeUnmount(() => {
               <span w-full truncate>{{ id.split(':')[1] }}</span>
             </button>
           </div>
+          <button v-if="results.length && hasNext" class="more" aria-label="Load more icons" :disabled="loading || importing" @click="loadError ? retry++ : page++">
+            {{ loading ? 'Loading…' : loadError ? 'Retry loading more' : 'Load more icons' }}
+          </button>
         </div>
         <footer>
           <p v-if="importError" class="import-error" role="alert">
@@ -264,6 +265,21 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: 1fr minmax(130px, 34%);
   gap: 8px;
+}
+.collection-filter {
+  display: grid;
+  gap: 4px;
+}
+.more {
+  display: block;
+  margin: 12px auto;
+  padding: 8px 16px;
+  background: var(--tile);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.filters {
+  align-items: start;
 }
 .search-field,
 select {

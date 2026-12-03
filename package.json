@@ -14,7 +14,7 @@
     "preview": "vite preview",
     "test": "vitest",
     "up": "taze major -I",
-    "postinstall": "npx simple-git-hooks"
+    "postinstall": "node ./node_modules/simple-git-hooks/cli.js"
   },
   "dependencies": {
     "@iconify/vue": "^5.0.5",
